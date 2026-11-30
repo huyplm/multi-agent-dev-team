@@ -1,9 +1,46 @@
-# Handoff: Multi-Agent Dev Team — context for continuing this project
+# Handoff: Multi-Agent Dev Team — full context for Claude Code
 
-> Written 2026-11-30 by Muse (Kristina) for Huy, to hand to Claude so it can
-> continue the unfinished work. Everything below is verified against the
-> actual repo state unless marked as a plan/decision. Read `README.md` and
-> `~/workspace/your_files/multi-agent-dev-team-architecture.md` (v1) first.
+> Updated 2026-11-30 ~13:37 by Muse (Kristina) for Huy, to hand to Claude
+> Code to build the NEXT step. Everything below is verified against the
+> actual repo state unless marked as a plan/decision. Read `README.md`
+> first, then this file. Architecture v1 doc lives on the Muse VM at
+> `~/workspace/your_files/multi-agent-dev-team-architecture.md`
+> (not in the repo).
+
+## 0. NEXT STEP — build this first (MVP step 2: PM + Reviewer)
+
+Add PM and Reviewer agents to the existing LangGraph flow. Do not build
+the web UI, sandbox, router, observability, evals or mutation testing yet.
+
+- Input: a free-text feature request (CLI arg or prompt), for example
+  "add due-date support". The existing fixed demo task in `TASK.md` stays
+  as the default when no request is given.
+- PM node (new): takes the request plus the repo file list and writes a
+  task list. Each task has an id, the files it touches, what to change,
+  and testable acceptance criteria. Store the PM output in state as
+  `tasks` plus a frozen `spec`. Later agents read that frozen spec
+  verbatim, never a PM paraphrase.
+- Human gate (new, keep it simple): the CLI prints the PM task list and
+  asks for approval before Dev runs (y/n). Add a `--auto-approve` flag
+  to skip the gate for tests.
+- Tester: unchanged from step 1. It writes tests from the frozen spec
+  first, then the red check (new tests must fail first).
+- Dev: unchanged from step 1. It implements, max 3 fix rounds.
+- Reviewer node (new): runs AFTER Dev's verify is green. Fresh context,
+  reads only the frozen spec plus the diff. Returns APPROVE or
+  REQUEST_CHANGES with specific findings (file:line plus what would
+  fail). On REQUEST_CHANGES, Dev gets one fix round per review round,
+  max 3 review rounds total. After that the run is blocked and returns
+  the best diff.
+- Keep the existing guarantees: file tools scoped to `sample_app/` only,
+  the only shell command allowed is `pytest`, JSON report in `runs/`
+  (add review rounds and review findings to it), exit 0 means done and
+  exit 1 means blocked, `--stub` keeps working end to end, `--reset`
+  restores the pristine state.
+- Acceptance: the stub run passes end to end (PM, approve, Tester, Dev,
+  Reviewer approve, DONE). The live run with the free model in §2 also
+  passes end to end on the due-date task. Update `README.md` with the
+  new flow and the new flags.
 
 ## 1. Project in one paragraph
 
@@ -17,8 +54,11 @@ project Healthineer. This is also a resume/portfolio project for Huy.
 ## 2. Repo and how to run
 
 - GitHub (public): https://github.com/huyplm/multi-agent-dev-team
-- Local path on this machine: `~/workspace/multi-agent-dev-team`
-- Branch: `main`. Last commit at handoff time: `47df39d` ("MVP step 1...").
+- Local path on this VM: `~/workspace/multi-agent-dev-team`. On Huy's
+  machine: clone the GitHub repo.
+- Branch: `main`. Latest commit at handoff time: `6ee0edd` (live demo
+  output). Earlier commits: `47df39d` (MVP step 1), `6b8803f`
+  (this handoff), `8e3cc41` (free-model note).
 - Stack: Python 3.12, LangGraph 1.2.24, pytest 9.2.0 (venv in `.venv/`).
 
 ```bash
@@ -29,11 +69,19 @@ python3 -m venv .venv
 # Stub run (no key needed, canned model replies):
 .venv/bin/python -m mvp.cli --reset --stub
 
-# Live run (real model):
-export OPENROUTER_API_KEY=...        # never commit this; env var only
-export MODEL_NAME=deepseek/deepseek-chat-v3.1   # optional, this is the default
-.venv/bin/python -m mvp.cli --reset
+# Live run on THIS VM (no env var needed; llm.py uses the vault-stored
+# custom.openrouter credential through the dynamic_credentials surrogate):
+MODEL_NAME='nvidia/nemotron-3-ultra-550b-a55b:free' .venv/bin/python -m mvp.cli --reset
+
+# Live run on ANY OTHER machine (including Claude Code on Huy's PC):
+# export OPENROUTER_API_KEY=<key from Huy>   # never commit it, never write it to a file
+# export MODEL_NAME='nvidia/nemotron-3-ultra-550b-a55b:free'
+# .venv/bin/python -m mvp.cli --reset
 ```
+
+- The default model in `mvp/llm.py` is `deepseek/deepseek-chat-v3.1`
+  (paid). For demos, always set `MODEL_NAME` to the free model above
+  unless Huy says otherwise.
 
 ## 3. Architecture
 
@@ -104,7 +152,21 @@ once measured pain justifies them.
   red check fails → Dev round 0 (deliberately buggy, unsorted overdue
   list) → 7 passed / 1 failed → Dev fix round 1 → 8 passed / 0 failed →
   DONE, exit 0. Reports in `runs/`.
-- GitHub repo created (public) and pushed: `huyplm/multi-agent-dev-team`.
+- LIVE demo 2026-11-30 ~13:33 EST, real model, free tier, zero credits:
+  model `nvidia/nemotron-3-ultra-550b-a55b:free`. Tester wrote 108 lines
+  of tests, red check 0 passed / 1 failed, Dev round 0, verify 15 passed
+  / 0 failed, DONE with 0 fix rounds. Report
+  `runs/run-20261130-183339.json`, committed as `6ee0edd`. The real
+  model preserved the file's type annotations (the stub dropped them).
+- OpenRouter: account `huyplm2022@gmail.com` created 2026-11-30. Key
+  `multi-agent-dev-team` (no expiration, $50 limit, suffix `fa7`,
+  $0 used). The key is stored in Muse's secure vault as
+  `custom.openrouter`; connector doc on this VM at
+  `~/workspace/custom-connectors/custom.openrouter/CONNECTOR.md`. The
+  OpenRouter account password is also in the vault. Never ask for either
+  again and never write either anywhere.
+- GitHub repo created (public) and pushed:
+  `huyplm/multi-agent-dev-team`.
 - Research completed on fixes for the 8 known weaknesses of the v1
   design (report on the Muse VM at
   `~/workspace/research_notes/multi-agent-dev-team-fixes-20261130-1736/report.md`;
@@ -116,44 +178,17 @@ once measured pain justifies them.
 
 ## 5. What is UNFINISHED (priority order)
 
-1. **OpenRouter account + API key — IN PROGRESS, BLOCKED once.**
-   Signup for huyplm2022@gmail.com failed 4× on the Cloudflare Turnstile
-   check in the cloud browser. Password was set by Huy via secure entry
-   and is saved in the vault for openrouter.ai (do NOT ask for it again,
-   do NOT write it anywhere). Retry is now running on Huy's own Chrome
-   (browser task 8db0eb29). Once the account exists: create a key named
-   "multi-agent-dev-team" on the API Keys page, then run the live demo
-   (item 2). The key must NEVER be written to a file, chat message,
-   memory note or repo. Use it only via the `OPENROUTER_API_KEY` env var
-   (transient) or the vault-stored `custom.openrouter` connector (the
-   code in `mvp/llm.py` already supports both). The key is shown once
-   by OpenRouter; Huy can always re-copy it from his Keys page.
-2. **Live demo run with a real model.** Needs the key (item 1). Expect
-   the real model to behave differently from the stub (the stub is canned
-   and deliberately buggy on round 0). Verify the full loop works and
-   record the actual result (rounds used, pass/fail, cost if visible).
-   If the account has no credits, paid models return 402 — use a FREE
-   model instead (set `MODEL_NAME` to a currently-free slug). NOTE (Nov 30):
-   free DeepSeek is GONE from OpenRouter (checked Nov 24, 2026: 20 DeepSeek
-   entries, none `:free`); do NOT assume `deepseek-chat-v3.1:free` works.
-   Verify against the live model list and pick a working free model
-   (candidates seen Nov 24: `nvidia/nemotron-3-ultra-550b-a55b:free`,
-   `google/gemma-4-31b-it:free`, `openai/gpt-oss-20b:free` — all
-   unverified, the free list rotates fast). Free limits: 50 req/day
-   (no credits ever bought), 20/min — plenty for the demo. Paid DeepSeek
-   V3.1 itself is ~$0.15/1M in, $0.75/1M out, so one demo run costs a
-   fraction of a cent if a free model fails.
-3. **Update the architecture doc to v2.** The v2 design in §3 above was
+1. **MVP step 2: PM + Reviewer — THIS IS THE NEXT STEP (see §0).**
+2. **Update the architecture doc to v2.** The v2 design in §3 above was
    described in chat but never written to a file. Write it into the
    architecture doc (keep v1 as "as built", add v2 as "target design").
-4. **MVP step 2:** add PM + Reviewer agents, full LangGraph flow,
-   3-round review mechanism.
-5. **MVP step 3:** web UI (FastAPI + WebSocket/SSE, React, 3 columns:
+3. **MVP step 3:** web UI (FastAPI + WebSocket/SSE, React, 3 columns:
    task list | agent log | diff + test output).
-6. **MVP step 4:** polish for demo — one feature running smoothly end
+4. **MVP step 4:** polish for demo — one feature running smoothly end
    to end, 2–3 minute demo video.
-7. **Implement the v2 fixes** in the priority order in §3 (spec freeze,
-   test-first, sandbox + gates first; router/observability/evals later).
+5. **Implement the v2 fixes** in the priority order in §3 (the step 2
+   human gate covers part of spec freeze + human approval; then sandbox
+   + deterministic gates; router/observability/evals later).
 
 ## 6. Key files
 
@@ -166,8 +201,11 @@ once measured pain justifies them.
 | `mvp/cli.py` | CLI, live log streaming, JSON report in `runs/` |
 | `sample_app/tasks.py` | Target module (tiny todo list) |
 | `sample_app/tests/test_tasks.py` | Base tests (3, always green) |
+| `sample_app/tests/test_due_dates.py` | Generated by the live demo (108 lines, 12 tests) |
 | `TASK.md` | Fixed demo task: due-date support |
 | `README.md` | Setup + run instructions + what is NOT in the MVP |
+| `HANDOFF.md` | This file |
+| `runs/` | JSON run reports (gitignored) |
 
 ## 7. Standing rules (do not break these)
 
@@ -178,6 +216,14 @@ once measured pain justifies them.
   Anthropic multi-agent +90.2% at ~15× tokens; Meta TestGen-LLM only 25%
   of generated tests passed all filters. Never present them as this
   project's results. Only report numbers measured on this system.
+- **Free models:** verify against the live list every time
+  (`GET https://openrouter.ai/api/v1/models`, free means
+  `pricing.prompt == "0"` and `pricing.completion == "0"`). Never trust
+  an older list. Free DeepSeek is GONE as of 2026-11-30. Verified free
+  on 2026-11-30 (13 models, best for code:
+  `nvidia/nemotron-3-ultra-550b-a55b:free`, 1M context). Free tier
+  limits: 50 requests/day, 20/min (account never bought credits). A
+  demo run uses about 4–6 requests.
 - **Secrets:** no API key, password, token or credential value in any
   file, chat message, memory note, log or commit. Keys travel only via
   env vars (transient) or the secure vault. `git log` / `grep` the tree
@@ -197,11 +243,12 @@ once measured pain justifies them.
   test file fails to import before the feature exists) — correct
   behaviour, imprecise count.
 - The stub Dev output drops the type annotations of the base file
-  (stub content issue, not a pipeline bug).
+  (stub content issue, not a pipeline bug). The live model does not.
 - No cost tracking, no tracing, no eval set, no sandbox yet.
-- `mvp/llm.py` default model is `deepseek/deepseek-chat-v3.1`; confirm
-  the slug is still valid on OpenRouter before the live run, and let
-  `MODEL_NAME` override it.
+- `mvp/llm.py` default model is the paid DeepSeek slug. Demo runs must
+  set `MODEL_NAME` to the free model in §2.
+- On this VM the key comes from the vault surrogate. Anywhere else it
+  needs the `OPENROUTER_API_KEY` env var.
 
 ## 9. Research anchors (for design decisions)
 
@@ -221,7 +268,7 @@ once measured pain justifies them.
 ## 10. Open questions for Huy (unanswered at handoff time)
 
 - Is this project for Cosmo Hacks 2026 (Dec 19–Jan 18) or personal?
-- Which model should the live run use, and is adding OpenRouter credits
-  OK, or stick to free models?
-- After step 1 works live, continue to step 2 (PM + Reviewer) or jump
-  to the v2 spec-freeze + sandbox work first?
+- Step 2 vs v2 spec-freeze work — ANSWERED 2026-11-30: step 2 next
+  (Huy: "viết bước tiếp").
+- Model and credits for the demo — DECIDED 2026-11-30: free Nemotron 3
+  Ultra, no credits.
