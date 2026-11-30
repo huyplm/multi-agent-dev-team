@@ -5,3 +5,4 @@ runs/
 .pytest_cache/
 sample_app/
 bench/results/stub-*
+.idea/
