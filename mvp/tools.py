@@ -112,9 +112,27 @@ def classify_run(
     - ``log`` is the FULL pytest output (not a tail).
     The contract is pinned by tests/test_classify.py (real pytest runs).
     """
-    # TODO(Huy): implement option C (~8 lines). Make tests/test_classify.py
-    # pass: `.venv\Scripts\python -m pytest tests -q`
-    raise NotImplementedError
+    outcome = _EXIT_OUTCOME.get(returncode, "broken")
+    if returncode == 2 and _is_missing_name_only(log):
+        # Collection stopped only because a name the tests import does not
+        # exist yet: the feature is missing, which is exactly a red check.
+        outcome = "red"
+    return outcome
+
+
+# 0 = all passed, 1 = some tests failed (incl. setup errors). Every other
+# exit code is "broken" unless _is_missing_name_only says otherwise.
+_EXIT_OUTCOME = {0: "green", 1: "red"}
+# The exact exception line, class name included, so test output that just
+# mentions the phrase does not match.
+_MISSING_NAME_RE = re.compile(r"\bImportError: cannot import name '\w+'")
+_BROKEN_MARKERS = ("SyntaxError", "IndentationError", "ModuleNotFoundError")
+
+
+def _is_missing_name_only(log: str) -> bool:
+    return bool(_MISSING_NAME_RE.search(log)) and not any(
+        marker in log for marker in _BROKEN_MARKERS
+    )
 
 
 def run_pytest(paths: list[str] | None = None) -> dict:
