@@ -132,9 +132,17 @@ once measured pain justifies them.
    the real model to behave differently from the stub (the stub is canned
    and deliberately buggy on round 0). Verify the full loop works and
    record the actual result (rounds used, pass/fail, cost if visible).
-   If the account has no credits, paid models return 402 — fall back to
-   a free OpenRouter model by setting `MODEL_NAME` (e.g. a `:free`
-   variant), or ask Huy about adding credits. Do NOT add payment.
+   If the account has no credits, paid models return 402 — use a FREE
+   model instead (set `MODEL_NAME` to a currently-free slug). NOTE (Nov 30):
+   free DeepSeek is GONE from OpenRouter (checked Nov 24, 2026: 20 DeepSeek
+   entries, none `:free`); do NOT assume `deepseek-chat-v3.1:free` works.
+   Verify against the live model list and pick a working free model
+   (candidates seen Nov 24: `nvidia/nemotron-3-ultra-550b-a55b:free`,
+   `google/gemma-4-31b-it:free`, `openai/gpt-oss-20b:free` — all
+   unverified, the free list rotates fast). Free limits: 50 req/day
+   (no credits ever bought), 20/min — plenty for the demo. Paid DeepSeek
+   V3.1 itself is ~$0.15/1M in, $0.75/1M out, so one demo run costs a
+   fraction of a cent if a free model fails.
 3. **Update the architecture doc to v2.** The v2 design in §3 above was
    described in chat but never written to a file. Write it into the
    architecture doc (keep v1 as "as built", add v2 as "target design").
