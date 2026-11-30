@@ -23,7 +23,10 @@ and the v2 fixes (test-first, max 3 fix rounds, scoped tools, red check).
 - `mvp/agents.py` — Tester + Dev nodes
 - `mvp/graph.py` — LangGraph state machine
 - `mvp/cli.py` — CLI with live log + JSON report in `runs/`
-- `sample_app/` — the target repo (tiny todo module + base tests)
+- `fixtures/sample_app_pristine/` — the committed starting state of the
+  target repo (tiny todo module + base tests, no due-date support)
+- `sample_app/` — the agents' working copy (gitignored). Built from the
+  pristine fixture on the first run or with `--reset`; never commit it.
 - `TASK.md` — the fixed demo task (due-date support)
 
 ## Quickstart
@@ -39,7 +42,13 @@ python3 -m venv .venv
 
 # Fresh run from the starting state:
 .venv/bin/python -m mvp.cli --reset --stub
+
+# Orchestrator's own tests (contract tests that run real pytest; re-run
+# after upgrading pytest or Python):
+.venv/bin/python -m pytest tests -q
 ```
+
+On Windows use `.venv\Scripts\python` instead of `.venv/bin/python`.
 
 ## Live run (real model)
 
@@ -52,8 +61,12 @@ export MODEL_NAME=deepseek/deepseek-chat-v3.1   # optional, this is the default
 ## What is NOT in this MVP
 
 - No PM agent, no Reviewer agent, no web UI (steps 2–3).
-- No Docker sandbox yet: file tools are scoped to `sample_app/` by code,
-  and the only shell command allowed is `pytest`.
+- No sandbox yet: file tools are scoped to `sample_app/` by code, and the
+  only shell command allowed is `pytest`. This is NOT isolation: pytest
+  runs the agent-written tests as normal Python with your user's
+  privileges (files, network, env vars such as `OPENROUTER_API_KEY`).
+- Test outcomes come from the pytest exit code (`tools.classify_run`),
+  not from parsing counts, so "5 passed, 1 error" is never green.
 - Agents return whole files in one code block instead of using tool calls
   or incremental edits (kept simple on purpose for step 1).
 - No cost tracking, no tracing, no eval set yet.

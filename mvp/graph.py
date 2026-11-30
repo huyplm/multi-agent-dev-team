@@ -1,4 +1,8 @@
-"""LangGraph state machine for MVP step 1: Tester + Dev, TDD-first."""
+"""LangGraph state machine for MVP step 1: Tester + Dev, TDD-first.
+
+Routing reads ``test_outcome`` ("green" | "red" | "broken", decided by
+``tools.classify_run`` from the pytest exit code), never raw counts.
+"""
 from __future__ import annotations
 
 import operator
@@ -12,11 +16,14 @@ from .agents import MAX_ROUNDS, dev_node, run_tests_node, tester_node
 class RunState(TypedDict, total=False):
     requirement: str
     task_spec: str
+    target_file: str
     test_file: str
     phase: str  # red_check | verify
     implemented: bool
+    test_outcome: str  # green | red | broken
     passing_tests: int
     failing_tests: int
+    error_tests: int
     last_test_log: str
     rounds: int
     status: str  # running | done | blocked
@@ -24,13 +31,16 @@ class RunState(TypedDict, total=False):
     log: Annotated[list[str], operator.add]
 
 
+def _route_after_tester(state: RunState) -> str:
+    return "end" if state.get("status") == "blocked" else "run_tests"
+
+
 def _route_after_tests(state: RunState) -> str:
+    outcome = state.get("test_outcome")
     if state.get("phase") == "red_check":
-        if state.get("failing_tests", 0) == 0:
-            return "vacuous"
-        return "dev"
+        return {"red": "dev", "green": "vacuous"}.get(outcome, "broken")
     # verify phase
-    if state.get("failing_tests", 0) == 0:
+    if outcome == "green":
         return "done"
     if state.get("rounds", 0) >= MAX_ROUNDS:
         return "blocked"
@@ -42,6 +52,14 @@ def _mark_vacuous(state: RunState) -> dict:
         "status": "blocked",
         "blocker": "new tests passed immediately (vacuous test, red check failed)",
         "log": ["[Orchestrator] BLOCKED: new tests passed before any code change"],
+    }
+
+
+def _mark_broken(state: RunState) -> dict:
+    return {
+        "status": "blocked",
+        "blocker": "red check could not run the new tests (broken test file)",
+        "log": ["[Orchestrator] BLOCKED: red check run was broken, see test log"],
     }
 
 
@@ -59,7 +77,7 @@ def _mark_blocked(state: RunState) -> dict:
     return {
         "status": "blocked",
         "blocker": (
-            f"still {state.get('failing_tests', 0)} test(s) failing after "
+            f"suite still {state.get('test_outcome', 'red')} after "
             f"{MAX_ROUNDS} fix rounds"
         ),
         "log": ["[Orchestrator] BLOCKED: fix rounds exhausted, see test log"],
@@ -72,17 +90,25 @@ def build_graph():
     graph.add_node("dev", dev_node)
     graph.add_node("run_tests", run_tests_node)
     graph.add_node("vacuous", _mark_vacuous)
+    graph.add_node("broken", _mark_broken)
     graph.add_node("done", _mark_done)
     graph.add_node("blocked", _mark_blocked)
     graph.add_edge(START, "tester")
-    graph.add_edge("tester", "run_tests")
+    graph.add_conditional_edges(
+        "tester", _route_after_tester, {"run_tests": "run_tests", "end": END}
+    )
     graph.add_edge("dev", "run_tests")
     graph.add_conditional_edges(
         "run_tests",
         _route_after_tests,
-        {"dev": "dev", "done": "done", "blocked": "blocked", "vacuous": "vacuous"},
+        {
+            "dev": "dev",
+            "done": "done",
+            "blocked": "blocked",
+            "vacuous": "vacuous",
+            "broken": "broken",
+        },
     )
-    graph.add_edge("done", END)
-    graph.add_edge("blocked", END)
-    graph.add_edge("vacuous", END)
+    for terminal in ("done", "blocked", "vacuous", "broken"):
+        graph.add_edge(terminal, END)
     return graph.compile()

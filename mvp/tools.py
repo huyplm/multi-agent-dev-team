@@ -3,21 +3,34 @@
 Safety rules for the MVP (from the v2 design, in miniature):
 - Dev/Tester may only touch files under sample_app/.
 - The only shell command allowed is ``python -m pytest ...``.
-- No network, no secrets, nothing outside the scope dir.
+- NOT a sandbox: pytest executes the agent-written tests as normal Python
+  with the user's privileges (see README "Known limitations").
+
+Workspace model:
+- ``fixtures/sample_app_pristine/`` is the committed starting state.
+- ``sample_app/`` is the gitignored working copy the agents modify.
+  ``reset_workspace()`` rebuilds it from the pristine copy.
 """
 from __future__ import annotations
 
+import difflib
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SCOPE = PROJECT_ROOT / "sample_app"
-TEST_FILE = SCOPE / "tests" / "test_due_dates.py"
+PRISTINE = PROJECT_ROOT / "fixtures" / "sample_app_pristine"
 
-_SUMMARY_RE = re.compile(r"(?:(\d+) failed, )?(\d+) passed")
-_FAILED_RE = re.compile(r"(\d+) failed")
+# Defaults for the fixed demo task (TASK.md). Agents read the real paths
+# from the run state, so step 2's PM can point them at other files.
+DEFAULT_TARGET_FILE = "sample_app/tasks.py"
+DEFAULT_TEST_FILE = "sample_app/tests/test_due_dates.py"
+
+_COUNT_RE = re.compile(r"(\d+) (passed|failed|errors?)\b")
+_IGNORED_DIRS = {"__pycache__", ".pytest_cache"}
 
 
 def _check_scope(path: Path) -> Path:
@@ -38,29 +51,90 @@ def write_file(path: str, content: str) -> str:
     return str(target)
 
 
+def reset_workspace() -> None:
+    """Replace sample_app/ with a fresh copy of the pristine fixture."""
+    if SCOPE.exists():
+        shutil.rmtree(SCOPE)
+    shutil.copytree(
+        PRISTINE, SCOPE, ignore=shutil.ignore_patterns(*_IGNORED_DIRS, "*.pyc")
+    )
+
+
+def _source_files(root: Path) -> dict[str, list[str]]:
+    files = {}
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and p.suffix == ".py" and not (_IGNORED_DIRS & set(p.parts)):
+            files[p.relative_to(root).as_posix()] = (
+                p.read_text(encoding="utf-8").splitlines()
+            )
+    return files
+
+
+def workspace_diff() -> str:
+    """Unified diff of every .py file: pristine fixture vs working copy."""
+    before, after = _source_files(PRISTINE), _source_files(SCOPE)
+    chunks = []
+    for rel in sorted(before.keys() | after.keys()):
+        chunks.extend(
+            difflib.unified_diff(
+                before.get(rel, []),
+                after.get(rel, []),
+                f"a/sample_app/{rel}" if rel in before else "/dev/null",
+                f"b/sample_app/{rel}" if rel in after else "/dev/null",
+                lineterm="",
+            )
+        )
+    return "\n".join(chunks)
+
+
+def classify_run(
+    returncode: int, passed: int, failed: int, errors: int, log: str = ""
+) -> str:
+    """Turn a pytest result into one outcome the graph can route on.
+
+    Returns one of:
+      "green"  - the suite ran and everything passed
+      "red"    - the suite ran and at least one test failed, OR the tests
+                 could not import a name that does not exist yet (the
+                 feature is missing: a legitimate red-check failure)
+      "broken" - pytest could not run the tests properly (syntax error,
+                 wrong module name, internal/usage error, no tests)
+
+    pytest exit codes: 0 all passed, 1 some tests failed, 2 interrupted
+    (e.g. ImportError while collecting a test file), 3 internal error,
+    4 usage error, 5 no tests collected.
+
+    Rules:
+    - Trust ``returncode`` over the parsed counts: "1 passed, 1 error"
+      exits 1 and must never count as green.
+    - Fail closed: anything not recognised is "broken", never "red", so a
+      changed pytest/Python message blocks loudly instead of passing.
+    - ``log`` is the FULL pytest output (not a tail).
+    The contract is pinned by tests/test_classify.py (real pytest runs).
+    """
+    # TODO(Huy): implement option C (~8 lines). Make tests/test_classify.py
+    # pass: `.venv\Scripts\python -m pytest tests -q`
+    raise NotImplementedError
+
+
 def run_pytest(paths: list[str] | None = None) -> dict:
-    """Run pytest (allowlisted command only). Returns counts + log tail."""
+    """Run pytest (allowlisted command only). Returns outcome, counts, log tail."""
     targets = paths or [str(SCOPE / "tests")]
-    cmd = [sys.executable, "-m", "pytest", "-q", *targets]
+    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *targets]
     proc = subprocess.run(
         cmd, cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=120
     )
     log = (proc.stdout + proc.stderr).strip()
-    passed, failed = 0, 0
-    tail = log.splitlines()[-5:] if log else []
-    summary = next((ln for ln in reversed(tail) if "passed" in ln or "failed" in ln), "")
-    m = _SUMMARY_RE.search(summary)
-    if m:
-        failed = int(m.group(1) or 0)
-        passed = int(m.group(2))
-    elif "no tests ran" in log:
-        passed, failed = 0, 0
-    else:
-        # Collection error or other non-summary outcome: treat as failure.
-        failed = 1
+    tail = log.splitlines()[-15:] if log else []
+    summary = next(
+        (ln for ln in reversed(tail) if _COUNT_RE.search(ln) or "no tests ran" in ln), ""
+    )
+    counts = {"passed": 0, "failed": 0, "errors": 0}
+    for num, word in _COUNT_RE.findall(summary):
+        counts["errors" if word.startswith("error") else word] = int(num)
     return {
         "returncode": proc.returncode,
-        "passed": passed,
-        "failed": failed,
+        "outcome": classify_run(proc.returncode, **counts, log=log),
+        **counts,
         "log": "\n".join(tail),
     }

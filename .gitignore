@@ -2,5 +2,5 @@
 __pycache__/
 *.pyc
 runs/
-*.orig
 .pytest_cache/
+sample_app/
