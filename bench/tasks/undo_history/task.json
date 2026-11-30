@@ -1,0 +1,8 @@
+{
+  "id": "undo_history",
+  "difficulty": "hard",
+  "kind": "stateful class (undo/redo stacks, redo cleared on new action, no-op actions not recorded, in-place list)",
+  "fixture": "fixtures/sample_app_pristine",
+  "target_file": "sample_app/tasks.py",
+  "test_file": "sample_app/tests/test_undo_history.py"
+}

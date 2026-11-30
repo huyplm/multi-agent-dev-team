@@ -86,12 +86,16 @@ def test_writer_prompt_never_leaks_the_reference(task_id):
     """No line that exists only in the reference may reach the test writer."""
     task = load_task(task_id)
     rel = Path(task.target_file).relative_to("sample_app")
-    fixture_lines = set((task.fixture / rel).read_text(encoding="utf-8").splitlines())
+    fixture_src = (task.fixture / rel).read_text(encoding="utf-8")
+    # A reference line only "leaks" if it is new logic: fragments of the
+    # public API already in the fixture (e.g. a multi-line signature piece
+    # like "def add_task(") are not secrets.
     ref_only = [
         ln.strip() for ln in
         (task.dir / "reference" / rel).read_text(encoding="utf-8").splitlines()
-        if ln.strip() and ln not in fixture_lines and len(ln.strip()) > 12
+        if len(ln.strip()) > 12 and ln.strip() not in fixture_src
     ]
+    assert ref_only, "guard would be vacuous: reference adds no new lines"
     prompt = build_prompt(task_id)
     leaked = [ln for ln in ref_only if ln in prompt]
     assert not leaked, leaked

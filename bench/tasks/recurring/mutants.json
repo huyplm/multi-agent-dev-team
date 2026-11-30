@@ -1,0 +1,50 @@
+[
+  {
+    "name": "next_due_from_today",
+    "why": "anchors on today instead of the original schedule",
+    "find": "                due = t.due_date + step\n                while today is not None and due <= today:\n                    due += step",
+    "replace": "                due = (today or t.due_date) + step"
+  },
+  {
+    "name": "allows_due_equal_today",
+    "why": "<= vs <: next due may land exactly on today",
+    "find": "due <= today:",
+    "replace": "due < today:"
+  },
+  {
+    "name": "no_skipping",
+    "why": "ignores today: always old_due + repeat_days",
+    "find": "                while today is not None and due <= today:\n                    due += step\n",
+    "replace": ""
+  },
+  {
+    "name": "recompletion_duplicates",
+    "why": "completing a done task spawns another occurrence",
+    "find": "            if t.done:\n                return t\n",
+    "replace": ""
+  },
+  {
+    "name": "repeat_without_due_allowed",
+    "why": "missing validation: repeat_days without due_date",
+    "find": "        if due_date is None:\n            raise ValueError(\"repeat_days needs a due_date\")\n",
+    "replace": ""
+  },
+  {
+    "name": "zero_days_allowed",
+    "why": "off-by-one in validation (>= 0)",
+    "find": "repeat_days < 1:",
+    "replace": "repeat_days < 0:"
+  },
+  {
+    "name": "bool_accepted",
+    "why": "True passes isinstance(int)",
+    "find": "isinstance(repeat_days, bool) or ",
+    "replace": ""
+  },
+  {
+    "name": "new_task_reuses_id",
+    "why": "copies the old id instead of max + 1",
+    "find": "tasks.append(Task(id=_next_id(tasks), title=t.title,",
+    "replace": "tasks.append(Task(id=t.id, title=t.title,"
+  }
+]

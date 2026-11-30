@@ -1,0 +1,50 @@
+[
+  {
+    "name": "escape_not_stripped",
+    "why": "keeps the backslash in the title word",
+    "find": "            words.append(token[1:])",
+    "replace": "            words.append(token)"
+  },
+  {
+    "name": "priority_case_insensitive",
+    "why": "accepts !HIGH / !High as priority",
+    "find": "        if token in _PRIORITIES:",
+    "replace": "        if token.lower() in _PRIORITIES:\n            token = token.lower()"
+  },
+  {
+    "name": "last_priority_wins",
+    "why": "silently overwrites instead of raising on a second priority",
+    "find": "            if priority is not None:\n                raise ValueError(\"more than one priority\")\n",
+    "replace": ""
+  },
+  {
+    "name": "invalid_date_becomes_title",
+    "why": "treats @2026-02-30 as a title word instead of raising",
+    "find": "            due_date = datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))\n            continue",
+    "replace": "            try:\n                due_date = datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))\n            except ValueError:\n                words.append(token)\n            continue"
+  },
+  {
+    "name": "date_pattern_not_anchored",
+    "why": "search instead of fullmatch: @2026-12-05x becomes a date",
+    "find": "        m = _DATE_RE.fullmatch(token)",
+    "replace": "        m = _DATE_RE.match(token)"
+  },
+  {
+    "name": "tags_keep_case",
+    "why": "stores tags as typed instead of lowercase",
+    "find": "            tag = m.group(1).lower()",
+    "replace": "            tag = m.group(1)"
+  },
+  {
+    "name": "tags_not_deduplicated",
+    "why": "keeps repeated tags",
+    "find": "            if tag not in tags:\n                tags.append(tag)",
+    "replace": "            tags.append(tag)"
+  },
+  {
+    "name": "empty_title_allowed",
+    "why": "returns an empty title instead of raising",
+    "find": "    if not title:\n        raise ValueError(\"empty title\")\n",
+    "replace": ""
+  }
+]

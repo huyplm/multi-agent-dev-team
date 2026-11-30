@@ -1,0 +1,44 @@
+[
+  {
+    "name": "copies_the_list",
+    "why": "works on a copy, so changes never reach the caller's list",
+    "find": "        self.tasks = tasks\n",
+    "replace": "        self.tasks = list(tasks)\n"
+  },
+  {
+    "name": "records_noop_complete",
+    "why": "records completing an already-done or missing task",
+    "find": "        if was_open:\n            self._record(\"complete\", target)",
+    "replace": "        if target is not None:\n            self._record(\"complete\", target)"
+  },
+  {
+    "name": "redo_not_cleared",
+    "why": "a new action keeps the old redo history",
+    "find": "        self._undo.append((kind, task))\n        self._redo.clear()",
+    "replace": "        self._undo.append((kind, task))"
+  },
+  {
+    "name": "undo_empty_returns_true",
+    "why": "wrong return value when there is nothing to undo",
+    "find": "        if not self._undo:\n            return False",
+    "replace": "        if not self._undo:\n            return True"
+  },
+  {
+    "name": "redo_appends_copy",
+    "why": "redo re-creates the task instead of restoring the same object",
+    "find": "            self.tasks.append(task)\n        else:\n            task.done = True",
+    "replace": "            self.tasks.append(Task(id=task.id, title=task.title, done=task.done))\n        else:\n            task.done = True"
+  },
+  {
+    "name": "undo_complete_noop",
+    "why": "undoing a complete leaves the task done",
+    "find": "        else:\n            task.done = False",
+    "replace": "        else:\n            pass"
+  },
+  {
+    "name": "undo_is_fifo",
+    "why": "undoes the oldest action instead of the most recent",
+    "find": "        kind, task = self._undo.pop()",
+    "replace": "        kind, task = self._undo.pop(0)"
+  }
+]

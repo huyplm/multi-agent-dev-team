@@ -1,0 +1,8 @@
+{
+  "id": "recurring",
+  "difficulty": "hard",
+  "kind": "date arithmetic + state (skip missed occurrences, strict comparison, idempotent completion)",
+  "fixture": "bench/tasks/recurring/fixture",
+  "target_file": "sample_app/tasks.py",
+  "test_file": "sample_app/tests/test_recurring.py"
+}

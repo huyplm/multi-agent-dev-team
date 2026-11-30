@@ -1,0 +1,8 @@
+{
+  "id": "quick_add",
+  "difficulty": "hard",
+  "kind": "parser with precise, unusual rules (escapes, case rules, invalid dates, dedup)",
+  "fixture": "fixtures/sample_app_pristine",
+  "target_file": "sample_app/tasks.py",
+  "test_file": "sample_app/tests/test_quick_add.py"
+}
