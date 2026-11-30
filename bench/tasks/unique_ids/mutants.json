@@ -1,0 +1,26 @@
+[
+  {
+    "name": "original_bug",
+    "why": "the reported bug itself: id from list length",
+    "find": "id=max((t.id for t in tasks), default=0) + 1",
+    "replace": "id=len(tasks) + 1"
+  },
+  {
+    "name": "min_instead_of_max",
+    "why": "wrong aggregate: reuses an existing id",
+    "find": "id=max((t.id for t in tasks), default=0) + 1",
+    "replace": "id=min((t.id for t in tasks), default=0) + 1"
+  },
+  {
+    "name": "first_id_zero",
+    "why": "empty list starts at 0, not 1",
+    "find": "default=0) + 1",
+    "replace": "default=-1) + 1"
+  },
+  {
+    "name": "remove_does_not_remove",
+    "why": "returns the task but leaves it in the list",
+    "find": "return tasks.pop(i)",
+    "replace": "return tasks[i]"
+  }
+]

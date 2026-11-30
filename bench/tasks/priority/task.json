@@ -1,0 +1,8 @@
+{
+  "id": "priority",
+  "difficulty": "standard",
+  "kind": "new feature with validation, stable ordering and no input mutation",
+  "fixture": "fixtures/sample_app_pristine",
+  "target_file": "sample_app/tasks.py",
+  "test_file": "sample_app/tests/test_priority.py"
+}

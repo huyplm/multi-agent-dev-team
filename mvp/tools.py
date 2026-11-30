@@ -51,12 +51,12 @@ def write_file(path: str, content: str) -> str:
     return str(target)
 
 
-def reset_workspace() -> None:
-    """Replace sample_app/ with a fresh copy of the pristine fixture."""
+def reset_workspace(source: Path = PRISTINE) -> None:
+    """Replace sample_app/ with a fresh copy of ``source`` (a fixture dir)."""
     if SCOPE.exists():
         shutil.rmtree(SCOPE)
     shutil.copytree(
-        PRISTINE, SCOPE, ignore=shutil.ignore_patterns(*_IGNORED_DIRS, "*.pyc")
+        source, SCOPE, ignore=shutil.ignore_patterns(*_IGNORED_DIRS, "*.pyc")
     )
 
 
@@ -70,9 +70,9 @@ def _source_files(root: Path) -> dict[str, list[str]]:
     return files
 
 
-def workspace_diff() -> str:
-    """Unified diff of every .py file: pristine fixture vs working copy."""
-    before, after = _source_files(PRISTINE), _source_files(SCOPE)
+def workspace_diff(base: Path = PRISTINE) -> str:
+    """Unified diff of every .py file: ``base`` fixture vs working copy."""
+    before, after = _source_files(base), _source_files(SCOPE)
     chunks = []
     for rel in sorted(before.keys() | after.keys()):
         chunks.extend(

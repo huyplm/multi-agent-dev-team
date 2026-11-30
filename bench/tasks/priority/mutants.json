@@ -1,0 +1,38 @@
+[
+  {
+    "name": "reversed_order",
+    "why": "low first instead of high first",
+    "find": "key=lambda t: _RANK[t.priority])",
+    "replace": "key=lambda t: -_RANK[t.priority])"
+  },
+  {
+    "name": "unstable_within_priority",
+    "why": "same-priority tasks lose their original order",
+    "find": "key=lambda t: _RANK[t.priority])",
+    "replace": "key=lambda t: (_RANK[t.priority], -t.id))"
+  },
+  {
+    "name": "includes_done",
+    "why": "forgets to drop completed tasks",
+    "find": "(t for t in tasks if not t.done)",
+    "replace": "(t for t in tasks)"
+  },
+  {
+    "name": "no_validation",
+    "why": "accepts any priority string",
+    "find": "if priority not in _RANK:",
+    "replace": "if False:"
+  },
+  {
+    "name": "default_low",
+    "why": "wrong default priority in add_task",
+    "find": "title: str, priority: str = \"medium\") -> Task",
+    "replace": "title: str, priority: str = \"low\") -> Task"
+  },
+  {
+    "name": "mutates_input",
+    "why": "sorts the caller's list in place",
+    "find": "    return sorted((t for t in tasks if not t.done), key=lambda t: _RANK[t.priority])",
+    "replace": "    tasks.sort(key=lambda t: _RANK[t.priority])\n    return [t for t in tasks if not t.done]"
+  }
+]

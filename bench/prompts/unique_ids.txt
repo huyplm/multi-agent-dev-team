@@ -1,0 +1,52 @@
+You are writing HIDDEN evaluation tests for a coding benchmark.
+Another system will implement the spec below; your tests decide whether its
+implementation is correct. You will never see that implementation.
+
+SPEC:
+# Bug fix: task ids must stay unique — `sample_app/tasks.py`
+
+Users report duplicate task ids after removing tasks.
+
+Required behaviour:
+
+1. Every task in the list has a unique `id`.
+2. `add_task(tasks, title)` gives the new task the id `max(existing ids) + 1`,
+   or `1` when the list is empty.
+3. `remove_task(tasks, task_id)` removes the task with that id from the list
+   and returns it. If no task has that id, it returns `None` and leaves the
+   list unchanged.
+
+Do not break existing behaviour (`add_task`, `list_tasks`, `complete_task`,
+`remove_task` keep their signatures and current correct behaviour).
+
+
+CURRENT PUBLIC API of `sample_app.tasks` (before the change; bodies omitted):
+```python
+@dataclass
+class Task:
+    id: int
+    title: str
+    done: bool = False
+
+def add_task(tasks: list[Task], title: str) -> Task: ...
+
+def list_tasks(tasks: list[Task]) -> list[Task]: ...
+
+def complete_task(tasks: list[Task], task_id: int) -> Task | None: ...
+
+def remove_task(tasks: list[Task], task_id: int) -> Task | None: ...
+```
+
+Rules:
+- Test ONLY behaviour the spec states or that the current API already has.
+  Do not test anything the spec leaves open (exact error messages, internal
+  helpers, private names, performance).
+- Cover every numbered point of the spec, its edge cases, and that existing
+  behaviour still works.
+- Each test should fail for a plausible wrong implementation (off-by-one,
+  wrong order, missing filter, wrong default, mutating inputs...).
+- Import only from `sample_app.tasks` and the standard library. Plain pytest
+  functions with plain asserts; `pytest.raises` is fine; no fixtures, no
+  mocking, no randomness, no dates relative to the real today.
+- Output ONLY one ```python fenced block with the complete test file.
+

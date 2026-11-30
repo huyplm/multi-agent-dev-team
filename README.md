@@ -50,6 +50,36 @@ python3 -m venv .venv
 
 On Windows use `.venv\Scripts\python` instead of `.venv/bin/python`.
 
+## Benchmark (`bench/`)
+
+Scores the pipeline with **hidden tests** the agents never see (they live
+outside `sample_app/`, so the scoped file tools cannot read them).
+
+```bash
+.venv/bin/python -m bench.validate                          # check hidden tests (G1-G6)
+.venv/bin/python -m bench.run --label harness-check --stub  # mechanics only
+MODEL_NAME=<free model> .venv/bin/python -m bench.run --label step1-nemotron --reps 1
+```
+
+Each task in `bench/tasks/<id>/` has a spec, a starting fixture, a
+reference solution, hand-written mutants (deliberately wrong variants) and
+hidden tests. Hidden tests were written by an independent Claude subagent
+that saw only the spec and the public signatures (`bench/prompts/`).
+
+Guard rails (enforced in code, see `bench/core.py` and `bench/run.py`):
+- hidden tests must be red on the fixture, green on the reference, keep
+  the base tests green, and kill every mutant;
+- hidden tests are frozen by hash (`hidden.lock`); any edit blocks the task;
+- the score is the hidden-test outcome; **false green** (agent said DONE,
+  hidden tests not green) is reported separately;
+- request budget per invocation, clean stop on HTTP 429, resumable runs;
+- stub results go to `stub-*` files (gitignored) and never mix with live
+  ones; live runs refuse a dirty git tree; every row records model,
+  commit and hidden-test hash.
+
+A small task set gives small conclusions: always report results as
+"N tasks x k runs", never as a general success rate.
+
 ## Live run (real model)
 
 ```bash

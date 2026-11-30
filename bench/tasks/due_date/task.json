@@ -1,0 +1,8 @@
+{
+  "id": "due_date",
+  "difficulty": "standard",
+  "kind": "new feature (new function + new field)",
+  "fixture": "fixtures/sample_app_pristine",
+  "target_file": "sample_app/tasks.py",
+  "test_file": "sample_app/tests/test_due_dates.py"
+}

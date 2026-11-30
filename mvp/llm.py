@@ -145,8 +145,18 @@ def overdue_tasks(tasks, today):
 '''
 
 
+_request_count = 0
+
+
+def request_count() -> int:
+    """Model calls made by this process so far (stub calls included)."""
+    return _request_count
+
+
 def call_llm(system: str, user: str, *, role: str, rounds: int = 0) -> str:
     """One chat completion. ``role`` is 'tester' or 'dev' (stub routing)."""
+    global _request_count
+    _request_count += 1
     if os.environ.get("MVP_STUB") == "1":
         return _stub(role, rounds)
     return _live(system, user)

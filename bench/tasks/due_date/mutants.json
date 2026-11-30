@@ -1,0 +1,32 @@
+[
+  {
+    "name": "includes_due_today",
+    "why": "off-by-one: <= instead of <",
+    "find": "t.due_date < today",
+    "replace": "t.due_date <= today"
+  },
+  {
+    "name": "not_sorted",
+    "why": "forgets the sort requirement",
+    "find": "return sorted(overdue, key=lambda t: t.due_date)",
+    "replace": "return overdue"
+  },
+  {
+    "name": "sorted_descending",
+    "why": "sorts the wrong way",
+    "find": "key=lambda t: t.due_date)",
+    "replace": "key=lambda t: t.due_date, reverse=True)"
+  },
+  {
+    "name": "includes_done",
+    "why": "forgets to exclude completed tasks",
+    "find": "if not t.done and t.due_date",
+    "replace": "if t.due_date"
+  },
+  {
+    "name": "add_task_drops_due_date",
+    "why": "accepts due_date but never stores it",
+    "find": "title=title, due_date=due_date)",
+    "replace": "title=title)"
+  }
+]
