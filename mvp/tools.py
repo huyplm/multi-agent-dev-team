@@ -155,4 +155,5 @@ def run_pytest(paths: list[str] | None = None) -> dict:
         "outcome": classify_run(proc.returncode, **counts, log=log),
         **counts,
         "log": "\n".join(tail),
+        "full_log": log,
     }

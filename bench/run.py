@@ -14,6 +14,8 @@ Guard rails (on top of bench.core G1-G6):
      run refuses a dirty git tree (results must map to committed code)
   R5 the score is the HIDDEN-test outcome; "false green" (agent said done,
      hidden tests not green) is reported separately, never hidden
+  R6 every run saves an artifact (agent log, full diff incl. the agent's own
+     tests, failing hidden test ids, hidden log) under results/<label>/
 """
 from __future__ import annotations
 
@@ -186,6 +188,21 @@ def main() -> int:
                 "false_green": report["status"] == "done" and hidden["outcome"] != "green",
                 "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             }
+            # R6: keep the evidence. sample_app/ is reset after every run, so
+            # without this the diff and the failing hidden tests are lost.
+            artifact = RESULTS_DIR / label / f"{task_id}-rep{rep}.json"
+            artifact.parent.mkdir(parents=True, exist_ok=True)
+            artifact.write_text(json.dumps({
+                **row,
+                "agent_log": report["log"],
+                "diff": report["diff"],
+                "hidden_failures": [
+                    ln for ln in hidden["full_log"].splitlines()
+                    if ln.startswith(("FAILED ", "ERROR "))
+                ],
+                "hidden_log": hidden["full_log"][-20000:],
+            }, indent=2), encoding="utf-8")
+            row["artifact"] = artifact.relative_to(PROJECT_ROOT).as_posix()
             with rows_path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(row) + "\n")
             rows.append(row)
