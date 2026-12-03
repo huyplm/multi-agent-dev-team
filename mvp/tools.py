@@ -29,7 +29,11 @@ PRISTINE = PROJECT_ROOT / "fixtures" / "sample_app_pristine"
 DEFAULT_TARGET_FILE = "sample_app/tasks.py"
 DEFAULT_TEST_FILE = "sample_app/tests/test_due_dates.py"
 
-_COUNT_RE = re.compile(r"(\d+) (passed|failed|errors?)\b")
+_COUNT_RE = re.compile(r"(\d+) (passed|failed|errors?|skipped|xfailed|xpassed)\b")
+# Words in the final summary line that mean "this test verified nothing".
+_UNVERIFIED_WORDS = ("skipped", "xfailed", "xpassed")
+# Second, independent signal: the -rsxX short summary lists each such test.
+_UNVERIFIED_LINE_RE = re.compile(r"^(SKIPPED|XFAIL|XPASS)\b", re.MULTILINE)
 _IGNORED_DIRS = {"__pycache__", ".pytest_cache"}
 
 
@@ -88,7 +92,12 @@ def workspace_diff(base: Path = PRISTINE) -> str:
 
 
 def classify_run(
-    returncode: int, passed: int, failed: int, errors: int, log: str = ""
+    returncode: int,
+    passed: int,
+    failed: int,
+    errors: int,
+    log: str = "",
+    skipped: int = 0,
 ) -> str:
     """Turn a pytest result into one outcome the graph can route on.
 
@@ -110,6 +119,10 @@ def classify_run(
     - Fail closed: anything not recognised is "broken", never "red", so a
       changed pytest/Python message blocks loudly instead of passing.
     - ``log`` is the FULL pytest output (not a tail).
+    - ``skipped`` counts skipped + xfailed + xpassed tests. Each verified
+      nothing, yet pytest still exits 0, so a suite holding one is "broken",
+      never green (or red: Dev cannot fix a skip). This also catches code
+      that calls pytest.skip at import to skip the whole test module.
     The contract is pinned by tests/test_classify.py (real pytest runs).
     """
     outcome = _EXIT_OUTCOME.get(returncode, "broken")
@@ -117,6 +130,8 @@ def classify_run(
         # Collection stopped only because a name the tests import does not
         # exist yet: the feature is missing, which is exactly a red check.
         outcome = "red"
+    if skipped and outcome in ("green", "red"):
+        outcome = "broken"
     return outcome
 
 
@@ -138,7 +153,9 @@ def _is_missing_name_only(log: str) -> bool:
 def run_pytest(paths: list[str] | None = None) -> dict:
     """Run pytest (allowlisted command only). Returns outcome, counts, log tail."""
     targets = paths or [str(SCOPE / "tests")]
-    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *targets]
+    # -rsxX: list every skipped/xfailed/xpassed test in the short summary.
+    cmd = [sys.executable, "-m", "pytest", "-q", "-rsxX", "-p", "no:cacheprovider",
+           *targets]
     proc = subprocess.run(
         cmd, cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=120
     )
@@ -147,9 +164,15 @@ def run_pytest(paths: list[str] | None = None) -> dict:
     summary = next(
         (ln for ln in reversed(tail) if _COUNT_RE.search(ln) or "no tests ran" in ln), ""
     )
-    counts = {"passed": 0, "failed": 0, "errors": 0}
+    counts = {"passed": 0, "failed": 0, "errors": 0, "skipped": 0}
     for num, word in _COUNT_RE.findall(summary):
-        counts["errors" if word.startswith("error") else word] = int(num)
+        if word in _UNVERIFIED_WORDS:
+            counts["skipped"] += int(num)
+        else:
+            counts["errors" if word.startswith("error") else word] = int(num)
+    # Take the larger of the two signals, so a reworded summary line alone
+    # cannot hide a skip (the canaries in tests/test_classify.py pin both).
+    counts["skipped"] = max(counts["skipped"], len(_UNVERIFIED_LINE_RE.findall(log)))
     return {
         "returncode": proc.returncode,
         "outcome": classify_run(proc.returncode, **counts, log=log),

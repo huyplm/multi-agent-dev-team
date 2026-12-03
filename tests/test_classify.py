@@ -92,11 +92,98 @@ def test_no_tests_is_broken(tmp_path):
     assert (r["outcome"], r["returncode"]) == ("broken", 5)
 
 
+# --- skip / xfail: pytest exits 0, but nothing was verified ----------------
+# A skipped or xfailed test asserts nothing, so an exit-0 suite that contains
+# one must never count as green (SWE-bench grades a skipped F2P test as a
+# failure for the same reason). Dev cannot fix a skip, so these are "broken".
+
+def test_skipped_test_is_broken(tmp_path):
+    r = _run(tmp_path, """
+        import pytest
+
+        def test_ok():
+            assert True
+
+        @pytest.mark.skip(reason="later")
+        def test_feature():
+            assert False
+    """)
+    assert (r["returncode"], r["skipped"]) == (0, 1)
+    assert r["outcome"] == "broken"
+
+
+def test_runtime_skip_is_broken(tmp_path):
+    r = _run(tmp_path, """
+        import pytest
+
+        def test_feature():
+            pytest.skip("not today")
+    """)
+    assert (r["returncode"], r["outcome"]) == (0, "broken")
+
+
+def test_module_level_skip_is_broken(tmp_path):
+    # Also what a code module would trigger by calling pytest.skip at import.
+    # pytest collects nothing here and exits 5; it must stay broken whichever
+    # way a future pytest reports it (exit 0 + "1 skipped" is caught too).
+    r = _run(tmp_path, """
+        import pytest
+        pytest.skip("whole file", allow_module_level=True)
+
+        def test_feature():
+            assert False
+    """)
+    assert r["skipped"] == 1
+    assert r["outcome"] == "broken"
+
+
+def test_xfail_is_broken(tmp_path):
+    r = _run(tmp_path, """
+        import pytest
+
+        @pytest.mark.xfail
+        def test_feature():
+            assert False
+    """)
+    assert (r["returncode"], r["outcome"]) == (0, "broken")
+
+
+def test_xpass_is_broken(tmp_path):
+    r = _run(tmp_path, """
+        import pytest
+
+        @pytest.mark.xfail
+        def test_feature():
+            assert True
+    """)
+    assert (r["returncode"], r["outcome"]) == (0, "broken")
+
+
+def test_skip_next_to_failure_is_broken(tmp_path):
+    # Red check must not pass a file where the real assertion is skipped.
+    r = _run(tmp_path, """
+        import pytest
+
+        def test_red():
+            assert False
+
+        @pytest.mark.skip
+        def test_feature():
+            assert False
+    """)
+    assert (r["returncode"], r["outcome"]) == (1, "broken")
+
+
 # --- pure unit tests: exit codes we cannot easily trigger -----------------
 
 @pytest.mark.parametrize("code", [3, 4, 5, 99])
 def test_other_exit_codes_are_broken(code):
     assert classify_run(code, 0, 0, 0, log="") == "broken"
+
+
+@pytest.mark.parametrize("code", [0, 1])
+def test_unverified_tests_turn_green_or_red_into_broken(code):
+    assert classify_run(code, 3, 0, 0, log="", skipped=1) == "broken"
 
 
 def test_unrecognised_exit_2_fails_closed():
